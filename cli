@@ -1,0 +1,102 @@
+#!/bin/bash
+
+# Simple CLI script for managing the echo-server Docker container
+
+# Exit immediately if a command exits with a non-zero status.
+set -e
+
+COMMAND=$1
+IMAGE_NAME="echo-server"
+CONTAINER_NAME="my-echo-server"
+HOST_PORT=1876
+CONTAINER_PORT=1876
+
+build_image() {
+    echo "Building Docker image: $IMAGE_NAME ..."
+    docker build -t "$IMAGE_NAME" .
+    echo "Docker image $IMAGE_NAME built successfully."
+}
+
+serve_container() {
+    echo "Checking for existing container named $CONTAINER_NAME..."
+    if [ "$(docker ps -q -f name=^/${CONTAINER_NAME}$)" ]; then
+        echo "Container $CONTAINER_NAME is already running."
+        echo "To stop it, run: docker stop $CONTAINER_NAME"
+        echo "To view logs, run: docker logs $CONTAINER_NAME"
+        exit 0
+    fi
+    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+        echo "Found stopped container $CONTAINER_NAME. Removing it..."
+        docker rm "$CONTAINER_NAME"
+    fi
+
+    echo "Running Docker container $CONTAINER_NAME in detached mode..."
+    echo "Mapping host port $HOST_PORT to container port $CONTAINER_PORT."
+    docker run -d -p "${HOST_PORT}:${CONTAINER_PORT}" --name "$CONTAINER_NAME" "$IMAGE_NAME"
+    echo "Container $CONTAINER_NAME started successfully."
+    echo "To view logs, run: docker logs $CONTAINER_NAME"
+    echo "To stop the container, run: docker stop $CONTAINER_NAME"
+}
+
+usage() {
+    echo "Usage: $0 <command>"
+    echo ""
+    echo "Commands:"
+    echo "  build    Builds the Docker image for the echo server."
+    echo "  serve    Runs the echo server Docker container as a daemon."
+    echo "  stop     Stops and removes the running echo server container."
+    echo "  logs     Shows the logs of the running echo server container."
+    echo "  status   Shows the status of the echo server container."
+}
+
+stop_container() {
+    echo "Attempting to stop and remove container $CONTAINER_NAME..."
+    if [ "$(docker ps -q -f name=^/${CONTAINER_NAME}$)" ]; then
+        docker stop "$CONTAINER_NAME"
+        echo "Container $CONTAINER_NAME stopped."
+    else
+        echo "Container $CONTAINER_NAME is not running."
+    fi
+    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+        docker rm "$CONTAINER_NAME"
+        echo "Container $CONTAINER_NAME removed."
+    else
+        echo "No stopped container named $CONTAINER_NAME found to remove."
+    fi
+}
+
+logs_container() {
+    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+        echo "Showing logs for $CONTAINER_NAME (-f to follow):"
+        docker logs "$CONTAINER_NAME"
+    else
+        echo "Container $CONTAINER_NAME not found."
+    fi
+}
+
+status_container() {
+    if [ "$(docker ps -aq -f name=^/${CONTAINER_NAME}$)" ]; then
+        echo "Status for container $CONTAINER_NAME:"
+        docker ps -f name=^/${CONTAINER_NAME}$
+    else
+        echo "Container $CONTAINER_NAME not found."
+    fi
+
+}
+
+if [ "$COMMAND" == "build" ]; then
+    build_image
+elif [ "$COMMAND" == "serve-daemon" ]; then
+    serve_container
+elif [ "$COMMAND" == "serve" ]; then
+    node server.js
+elif [ "$COMMAND" == "stop" ]; then
+    stop_container
+elif [ "$COMMAND" == "logs" ]; then
+    logs_container
+elif [ "$COMMAND" == "status" ]; then
+    status_container
+else
+    usage
+    exit 1
+fi 
